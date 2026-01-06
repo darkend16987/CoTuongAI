@@ -236,6 +236,13 @@ export const isLegalMove = (
     // 1. Check basic rules
     if (!isBasicValidMove(piece, fromR, fromC, toR, toC, board)) return false;
 
+    // Special Rule: If the move captures the opponent's General, it is valid immediately.
+    // This allows winning the game even if the player is currently in check.
+    const target = board[toR][toC];
+    if (target && target.toLowerCase() === 'k') {
+        return true;
+    }
+
     // 2. Check if move leaves own king in check
     const isRedTurn = isRed(piece);
     const testBoard = board.map(row => [...row]) as Board;
