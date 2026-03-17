@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { BookOpen, RefreshCw, Skull, Brain, Zap, Shield, Lightbulb, Activity, RotateCcw, Swords, Puzzle, Crown } from 'lucide-react';
+import { BookOpen, RefreshCw, Skull, Brain, Zap, Shield, Lightbulb, Activity, RotateCcw, Swords, Puzzle, Crown, Users } from 'lucide-react';
 import XiangqiBoard from '@/components/XiangqiBoard';
 import MentorPanel from '@/components/MentorPanel';
 import { Personality } from '@/types/game';
@@ -95,6 +95,9 @@ export default function Home() {
                         </div>
                         <Link href="/puzzles" className="nav-tab">
                             <Puzzle className="w-4 h-4" /> Cờ Thế
+                        </Link>
+                        <Link href="/online" className="nav-tab">
+                            <Users className="w-4 h-4" /> Online
                         </Link>
                     </nav>
 

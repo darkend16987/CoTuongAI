@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { Board, Position, Move, Log, PieceCode } from '@/types/game';
 import { Puzzle, PuzzleProgress } from '@/types/puzzle';
 import { fenToBoard } from '@/lib/fenConverter';
-import { isLegalMove, isRed } from '@/lib/gameLogic';
+import { isLegalMove, isRed, getPieceName } from '@/lib/gameLogic';
 
 interface UsePuzzleReturn {
     // State
@@ -18,6 +18,7 @@ interface UsePuzzleReturn {
     isFailed: boolean;
     hintsRevealed: number;
     playerSide: 'red' | 'black';
+    solutionHint: Move | null;
 
     // Actions
     loadPuzzle: (puzzle: Puzzle) => void;
@@ -38,6 +39,7 @@ export const usePuzzle = (): UsePuzzleReturn => {
     const [isSolved, setIsSolved] = useState(false);
     const [isFailed, setIsFailed] = useState(false);
     const [hintsRevealed, setHintsRevealed] = useState(0);
+    const [solutionHint, setSolutionHint] = useState<Move | null>(null);
 
     const playerSide = currentPuzzle?.playerSide || 'red';
     const totalMoves = currentPuzzle ? Math.ceil(currentPuzzle.solution.length / 2) : 0;
@@ -69,6 +71,11 @@ export const usePuzzle = (): UsePuzzleReturn => {
         return { from: { r: fromR, c: fromC }, to: { r: toR, c: toC } };
     };
 
+    // Format coordinates for display (e.g., "d4" -> "cột d, hàng 4")
+    const formatPos = (r: number, c: number): string => {
+        return `${String.fromCharCode(97 + c)}${9 - r}`;
+    };
+
     // Load a puzzle
     const loadPuzzle = useCallback((puzzle: Puzzle) => {
         const { board: newBoard } = fenToBoard(puzzle.fen);
@@ -81,6 +88,7 @@ export const usePuzzle = (): UsePuzzleReturn => {
         setSelected(null);
         setValidMoves([]);
         setLastMove(null);
+        setSolutionHint(null);
         setLogs([
             { type: 'info', text: `🧩 ${puzzle.title}`, timestamp: Date.now() },
             { type: 'info', text: puzzle.description, timestamp: Date.now() },
@@ -192,7 +200,7 @@ export const usePuzzle = (): UsePuzzleReturn => {
         }
     }, [currentPuzzle, isSolved, isFailed, selected, validMoves, moveIndex, board, playerSide, addLog, getMoves]);
 
-    // Reveal next hint
+    // Reveal next hint — now also shows arrow on board for the next expected move
     const revealHint = useCallback(() => {
         if (!currentPuzzle) return;
         if (hintsRevealed < currentPuzzle.hints.length) {
@@ -201,10 +209,38 @@ export const usePuzzle = (): UsePuzzleReturn => {
                 text: `💡 Gợi ý ${hintsRevealed + 1}: ${currentPuzzle.hints[hintsRevealed]}`
             });
             setHintsRevealed(prev => prev + 1);
+
+            // On last hint, show the arrow for the next expected move on the board
+            if (hintsRevealed === currentPuzzle.hints.length - 1 && moveIndex < currentPuzzle.solution.length) {
+                const nextMove = uciToCoords(currentPuzzle.solution[moveIndex]);
+                if (nextMove) {
+                    setSolutionHint(nextMove);
+                    const piece = board[nextMove.from.r][nextMove.from.c];
+                    const pieceName = piece ? getPieceName(piece) : '?';
+                    addLog({
+                        type: 'hint',
+                        text: `🎯 Gợi ý trên bàn cờ: ${pieceName} ${formatPos(nextMove.from.r, nextMove.from.c)} → ${formatPos(nextMove.to.r, nextMove.to.c)}`
+                    });
+                }
+            }
         } else {
-            addLog({ type: 'info', text: 'Đã hiện hết gợi ý rồi!' });
+            // All text hints used — show board arrow
+            if (moveIndex < currentPuzzle.solution.length) {
+                const nextMove = uciToCoords(currentPuzzle.solution[moveIndex]);
+                if (nextMove) {
+                    setSolutionHint(nextMove);
+                    const piece = board[nextMove.from.r][nextMove.from.c];
+                    const pieceName = piece ? getPieceName(piece) : '?';
+                    addLog({
+                        type: 'hint',
+                        text: `🎯 Gợi ý trên bàn cờ: ${pieceName} ${formatPos(nextMove.from.r, nextMove.from.c)} → ${formatPos(nextMove.to.r, nextMove.to.c)}`
+                    });
+                }
+            } else {
+                addLog({ type: 'info', text: 'Đã hiện hết gợi ý rồi!' });
+            }
         }
-    }, [currentPuzzle, hintsRevealed, addLog]);
+    }, [currentPuzzle, hintsRevealed, moveIndex, board, addLog]);
 
     // Reset current puzzle
     const resetPuzzle = useCallback(() => {
@@ -213,25 +249,41 @@ export const usePuzzle = (): UsePuzzleReturn => {
         }
     }, [currentPuzzle, loadPuzzle]);
 
-    // Show full solution
+    // Show full solution with detailed piece descriptions
     const showSolution = useCallback(() => {
         if (!currentPuzzle) return;
 
-        addLog({ type: 'strategy', text: `📖 Lời giải: ${currentPuzzle.explanation}` });
+        addLog({ type: 'strategy', text: `📖 Giải thích: ${currentPuzzle.explanation}` });
 
-        // Show all solution moves
-        currentPuzzle.solution.forEach((uci, idx) => {
-            const coords = uciToCoords(uci);
+        // Replay all solution moves on a copy of the board to get piece names
+        const { board: originalBoard } = fenToBoard(currentPuzzle.fen);
+        let replayBoard = originalBoard.map(row => [...row]) as Board;
+
+        currentPuzzle.solution.forEach((uciStr, idx) => {
+            const coords = uciToCoords(uciStr);
             if (coords) {
+                const piece = replayBoard[coords.from.r][coords.from.c];
+                const pieceName = piece ? getPieceName(piece) : '?';
                 const isPlayer = idx % 2 === 0;
-                const fromLabel = `${String.fromCharCode(97 + coords.from.c)}${9 - coords.from.r}`;
-                const toLabel = `${String.fromCharCode(97 + coords.to.c)}${9 - coords.to.r}`;
+                const fromLabel = formatPos(coords.from.r, coords.from.c);
+                const toLabel = formatPos(coords.to.r, coords.to.c);
+                const target = replayBoard[coords.to.r][coords.to.c];
+                const targetName = target ? ` (ăn ${getPieceName(target)})` : '';
+
                 addLog({
                     type: 'hint',
-                    text: `${isPlayer ? '🔴' : '⚫'} Nước ${Math.floor(idx / 2) + 1}${!isPlayer ? ' (đáp)' : ''}: ${fromLabel} → ${toLabel}`
+                    text: `${isPlayer ? '🔴' : '⚫'} Nước ${Math.floor(idx / 2) + 1}${!isPlayer ? ' (đáp)' : ''}: ${pieceName} ${fromLabel} → ${toLabel}${targetName}`
                 });
+
+                // Execute move on replay board
+                replayBoard[coords.to.r][coords.to.c] = piece;
+                replayBoard[coords.from.r][coords.from.c] = '' as PieceCode;
             }
         });
+
+        // Show the first move arrow on the board
+        const firstMove = uciToCoords(currentPuzzle.solution[0]);
+        if (firstMove) setSolutionHint(firstMove);
 
         setIsFailed(true);
     }, [currentPuzzle, addLog]);
@@ -249,6 +301,7 @@ export const usePuzzle = (): UsePuzzleReturn => {
         isFailed,
         hintsRevealed,
         playerSide,
+        solutionHint,
         loadPuzzle,
         handleSquareClick,
         revealHint,

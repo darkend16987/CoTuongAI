@@ -104,6 +104,40 @@ export const coordsToMove = (from: { r: number; c: number }, to: { r: number; c:
 };
 
 /**
+ * Convert Board state to FEN string
+ * Example: INITIAL_BOARD -> "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w"
+ */
+export const boardToFen = (board: Board, isRedTurn: boolean): string => {
+    const rows: string[] = [];
+
+    for (let r = 0; r < 10; r++) {
+        let row = '';
+        let emptyCount = 0;
+
+        for (let c = 0; c < 9; c++) {
+            const piece = board[r][c];
+            if (!piece) {
+                emptyCount++;
+            } else {
+                if (emptyCount > 0) {
+                    row += emptyCount.toString();
+                    emptyCount = 0;
+                }
+                row += piece;
+            }
+        }
+
+        if (emptyCount > 0) {
+            row += emptyCount.toString();
+        }
+
+        rows.push(row);
+    }
+
+    return `${rows.join('/')} ${isRedTurn ? 'w' : 'b'} - - 0 1`;
+};
+
+/**
  * Validate FEN string format
  */
 export const isValidFEN = (fen: string): boolean => {

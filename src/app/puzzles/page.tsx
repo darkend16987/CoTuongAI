@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import {
     Crown, Swords, Puzzle, Lightbulb, Eye, ChevronRight, CheckCircle2,
     Trophy, RotateCcw, AlertTriangle, Brain, AlertOctagon, TrendingUp,
-    Target, MessageCircle
+    Target, MessageCircle, Users
 } from 'lucide-react';
 import XiangqiBoard from '@/components/XiangqiBoard';
 import { usePuzzle } from '@/hooks/usePuzzle';
@@ -59,12 +59,23 @@ export default function PuzzlesPage() {
         isSolved,
         isFailed,
         hintsRevealed,
+        solutionHint,
         loadPuzzle,
         handleSquareClick,
         revealHint,
         resetPuzzle,
         showSolution,
     } = usePuzzle();
+
+    // Combine validMoves with solutionHint target for board display
+    const displayValidMoves = solutionHint && !selected
+        ? [{ r: solutionHint.to.r, c: solutionHint.to.c }]
+        : validMoves;
+
+    // If solutionHint is active and no piece is selected, highlight the source piece
+    const displaySelected = solutionHint && !selected
+        ? solutionHint.from
+        : selected;
 
     const filteredPuzzles = getPuzzlesByDifficulty(filterDifficulty);
     const counts = getPuzzleCounts();
@@ -106,6 +117,9 @@ export default function PuzzlesPage() {
                         <div className="nav-tab active">
                             <Puzzle className="w-4 h-4" /> Cờ Thế
                         </div>
+                        <Link href="/online" className="nav-tab">
+                            <Users className="w-4 h-4" /> Online
+                        </Link>
                     </nav>
 
                     <div className="flex gap-2">
@@ -234,9 +248,9 @@ export default function PuzzlesPage() {
                                 <div className="relative flex justify-center">
                                     <XiangqiBoard
                                         board={board}
-                                        selected={selected}
+                                        selected={displaySelected}
                                         lastMove={lastMove}
-                                        validMoves={validMoves}
+                                        validMoves={displayValidMoves}
                                         hints={null}
                                         mateThreat={null}
                                         onSquareClick={handleSquareClick}
