@@ -27,8 +27,18 @@ interface UseGameReturn {
     setPersonality: (p: Personality) => void;
 }
 
-// ... (Helper functions getMoveExplanation and getMoveQuality remain same) ...
-// Helper: Get strategic explanation for a move
+// Piece Vietnamese names for analysis text
+const PIECE_FULL_NAMES: Record<string, string> = {
+    'R': 'Xe', 'r': 'Xe', 'N': 'Mã', 'n': 'Mã',
+    'C': 'Pháo', 'c': 'Pháo', 'P': 'Tốt', 'p': 'Tốt',
+    'B': 'Tượng', 'b': 'Tượng', 'A': 'Sĩ', 'a': 'Sĩ',
+    'K': 'Tướng', 'k': 'Tướng'
+};
+
+const posToLabel = (r: number, c: number) =>
+    `${String.fromCharCode(97 + c)}${9 - r}`;
+
+// Helper: Detailed strategic explanation for a move
 function getMoveExplanation(
     board: Board,
     move: Move,
@@ -37,86 +47,180 @@ function getMoveExplanation(
     evaluation: number
 ): string {
     const pieceType = piece.toUpperCase();
-    const pieceName = getPieceName(piece);
-    const fromPos = `${String.fromCharCode(97 + move.from.c)}${9 - move.from.r}`;
-    const toPos = `${String.fromCharCode(97 + move.to.c)}${9 - move.to.r}`;
+    const pieceName = PIECE_FULL_NAMES[piece] || getPieceName(piece);
+    const fromPos = posToLabel(move.from.r, move.from.c);
+    const toPos = posToLabel(move.to.r, move.to.c);
 
-    let explanation = `Di chuyển ${pieceName} từ ${fromPos} đến ${toPos}. `;
+    let explanation = `${pieceName} ${fromPos} → ${toPos}. `;
 
-    // Capture explanation
+    // Capture explanation with value assessment
     if (capturedPiece) {
-        explanation += `Ăn ${getPieceName(capturedPiece)} của đối phương! `;
+        const capturedName = PIECE_FULL_NAMES[capturedPiece] || getPieceName(capturedPiece);
+        const capturedValue = getPieceValue(capturedPiece);
+        const attackerValue = getPieceValue(piece);
+
+        explanation += `Ăn ${capturedName}! `;
+        if (capturedValue > attackerValue) {
+            explanation += `(Đổi lợi: ${pieceName} giá trị thấp hơn ${capturedName}) `;
+        } else if (capturedValue === attackerValue) {
+            explanation += `(Đổi ngang) `;
+        }
     }
 
-    // Position-based advice
+    // Position-based detailed advice
     const isRedPiece = isRed(piece);
     const hasCrossedRiver = isRedPiece ? move.to.r <= 4 : move.to.r >= 5;
 
     switch (pieceType) {
-        case 'R': // Rook
+        case 'R':
             if (move.to.c === 4) {
-                explanation += 'Xe chiếm cột giữa - vị trí kiểm soát tốt!';
+                explanation += 'Xe chiếm cột giữa — kiểm soát trục chính, đe dọa trực diện vào cung Tướng đối phương.';
             } else if (move.to.c === 0 || move.to.c === 8) {
-                explanation += 'Xe giữ cột biên - hỗ trợ tấn công cánh.';
-            }
-            break;
-
-        case 'C': // Cannon
-            if (hasCrossedRiver) {
-                explanation += 'Pháo qua sông - tăng áp lực tấn công!';
+                explanation += 'Xe giữ cột biên — hỗ trợ Tốt tiến hoặc chuẩn bị tấn công cánh.';
+            } else if (move.from.r === move.to.r) {
+                explanation += 'Xe ngang — kiểm soát hàng ngang, có thể phong tỏa quân đối phương.';
             } else {
-                explanation += 'Pháo chuẩn bị thế công.';
+                explanation += 'Xe dọc — cơ động linh hoạt, sẵn sàng tấn công hoặc phòng thủ.';
+            }
+            // Check if rook is attacking palace area
+            if (hasCrossedRiver && move.to.c >= 3 && move.to.c <= 5) {
+                explanation += ' Đang đe dọa vùng cung Tướng!';
             }
             break;
 
-        case 'N': // Knight
+        case 'C':
+            if (capturedPiece) {
+                explanation += 'Pháo phát huy sức mạnh — cần quân "lồng" để ăn, chiến thuật đặc trưng.';
+            } else if (hasCrossedRiver) {
+                explanation += 'Pháo qua sông — tăng áp lực tấn công, tìm quân lồng để chiếu hoặc ăn quân.';
+            } else if (move.to.c === 4) {
+                explanation += 'Pháo trấn giữa — vị trí chiến lược, hỗ trợ cả tấn công lẫn phòng thủ.';
+            } else {
+                explanation += 'Pháo cơ động — chuẩn bị thế công, tìm vị trí có quân lồng hiệu quả.';
+            }
+            break;
+
+        case 'N':
             if (hasCrossedRiver) {
-                explanation += 'Mã qua sông - đe dọa trực tiếp!';
+                if (move.to.c >= 3 && move.to.c <= 5 && (isRedPiece ? move.to.r <= 2 : move.to.r >= 7)) {
+                    explanation += 'Mã sát cung — đe dọa chiếu Tướng, buộc đối phương phải phòng thủ!';
+                } else {
+                    explanation += 'Mã qua sông — khống chế nhiều ô, đe dọa trực tiếp!';
+                }
             } else if (move.to.c >= 3 && move.to.c <= 5) {
-                explanation += 'Mã vào vị trí trung tâm - kiểm soát nhiều ô.';
-            }
-            break;
-
-        case 'P': // Pawn
-            if (hasCrossedRiver) {
-                explanation += 'Tốt qua sông được thêm nước đi ngang - mạnh hơn nhiều!';
+                explanation += 'Mã vào trung tâm — kiểm soát nhiều ô chiến thuật, linh hoạt điều chuyển.';
             } else {
-                explanation += 'Tiến tốt để kiểm soát không gian.';
+                explanation += 'Mã triển khai — di chuyển ra vị trí hoạt động tốt hơn.';
             }
             break;
 
-        case 'B': // Elephant
-            explanation += 'Tượng bảo vệ Tướng, giữ thế phòng thủ.';
+        case 'P':
+            if (hasCrossedRiver) {
+                if (move.from.c !== move.to.c) {
+                    explanation += 'Tốt đi ngang sau khi qua sông — được thêm nước đi ngang, tăng sức mạnh đáng kể!';
+                } else {
+                    explanation += 'Tốt tiến sâu vào trận địa — mỗi bước tiến là thêm áp lực cho đối phương.';
+                }
+                if (move.to.c >= 3 && move.to.c <= 5 && (isRedPiece ? move.to.r <= 2 : move.to.r >= 7)) {
+                    explanation += ' Tốt sắp vào cung — cực kỳ nguy hiểm!';
+                }
+            } else {
+                explanation += 'Tiến Tốt qua sông — mục tiêu chiến lược quan trọng để tăng sức mạnh.';
+            }
             break;
 
-        case 'A': // Advisor
-            explanation += 'Sĩ bảo vệ Tướng trong cung.';
+        case 'B':
+            explanation += 'Tượng phòng thủ — bảo vệ Tướng, che chắn đường chiếu dọc và chiếu chéo.';
             break;
 
-        case 'K': // King
-            explanation += 'Di chuyển Tướng cẩn thận trong cung.';
+        case 'A':
+            explanation += 'Sĩ bảo vệ Tướng trong cung — tạo lá chắn trực tiếp.';
+            // Check if advisor move creates or breaks formation
+            if (move.to.c === 4) {
+                explanation += ' Sĩ ở giữa cung — vị trí linh hoạt.';
+            }
             break;
-    }
 
-    // Evaluation-based advice
-    if (evaluation > 200) {
-        explanation += ' Thế cờ ưu thế cho Đỏ.';
-    } else if (evaluation < -200) {
-        explanation += ' Thế cờ ưu thế cho Đen.';
+        case 'K':
+            explanation += 'Tướng di chuyển trong cung — cẩn thận, đảm bảo an toàn tuyệt đối.';
+            break;
     }
 
     return explanation;
 }
 
-// Helper: Evaluate move quality
-function getMoveQuality(scoreBefore: number, scoreAfter: number, isPlayerRed: boolean): { quality: string; emoji: string } {
+// Helper: Get piece material value for comparison
+function getPieceValue(piece: string): number {
+    const values: Record<string, number> = {
+        'R': 900, 'r': 900, 'C': 450, 'c': 450,
+        'N': 400, 'n': 400, 'B': 200, 'b': 200,
+        'A': 200, 'a': 200, 'P': 100, 'p': 100,
+        'K': 10000, 'k': 10000
+    };
+    return values[piece] || 0;
+}
+
+// Helper: Evaluate move quality with detailed feedback
+function getMoveQuality(scoreBefore: number, scoreAfter: number, isPlayerRed: boolean): { quality: string; emoji: string; detail: string } {
     const diff = isPlayerRed ? (scoreAfter - scoreBefore) : (scoreBefore - scoreAfter);
 
-    if (diff > 200) return { quality: 'Nước đi xuất sắc!', emoji: '🌟' };
-    if (diff > 50) return { quality: 'Nước đi tốt', emoji: '✅' };
-    if (diff > -50) return { quality: 'Nước đi ổn', emoji: '👍' };
-    if (diff > -200) return { quality: 'Nước đi hơi yếu', emoji: '⚠️' };
-    return { quality: 'Nước đi cần xem lại!', emoji: '❌' };
+    if (diff > 300) return { quality: 'Nước đi xuất sắc!', emoji: '🌟', detail: 'Bạn đã tạo được ưu thế lớn về vật chất hoặc vị trí.' };
+    if (diff > 100) return { quality: 'Nước đi rất tốt', emoji: '✨', detail: 'Cải thiện đáng kể thế trận.' };
+    if (diff > 30) return { quality: 'Nước đi tốt', emoji: '✅', detail: 'Duy trì áp lực và phát triển đúng hướng.' };
+    if (diff > -30) return { quality: 'Nước đi ổn', emoji: '👍', detail: 'Không mất ưu thế, giữ vững thế cờ.' };
+    if (diff > -100) return { quality: 'Nước đi hơi yếu', emoji: '⚠️', detail: 'Mất một chút ưu thế. Có nước đi tốt hơn.' };
+    if (diff > -200) return { quality: 'Nước đi cần xem lại', emoji: '⛔', detail: 'Giảm đáng kể ưu thế. Hãy cân nhắc kỹ hơn.' };
+    return { quality: 'Sai lầm nghiêm trọng!', emoji: '❌', detail: 'Mất ưu thế lớn! Nên đi lại nếu có thể.' };
+}
+
+// Helper: Generate continuation text (predict likely follow-up moves)
+function generateContinuationText(board: Board, move: Move, piece: string): string {
+    const isRedPiece = isRed(piece);
+    const pieceType = piece.toUpperCase();
+    const hints: string[] = [];
+
+    // Simulate move
+    const testBoard = board.map(row => [...row]) as Board;
+    testBoard[move.to.r][move.to.c] = piece as PieceCode;
+    testBoard[move.from.r][move.from.c] = '' as PieceCode;
+
+    // Check if move creates a check
+    const givesCheck = isKingInCheck(testBoard, !isRedPiece);
+    if (givesCheck) {
+        hints.push('→ Chiếu tướng! Đối phương buộc phải ứng phó');
+    }
+
+    // Positional follow-ups based on piece type
+    if (pieceType === 'R') {
+        // Rook follow-up: control open files
+        if (move.to.r <= 2 && isRedPiece) {
+            hints.push('→ Xe có thể tiếp tục kiểm soát hàng đáy đối phương');
+        }
+    } else if (pieceType === 'C') {
+        // Cannon: look for screens
+        if (move.to.r <= 4 && isRedPiece) {
+            hints.push('→ Pháo có thể tìm quân lồng để chiếu hoặc ăn quân');
+        }
+    } else if (pieceType === 'N') {
+        // Knight: suggest next jumps
+        const nextTargets = [];
+        const knightMoves = [[-2, -1], [-2, 1], [2, -1], [2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2]];
+        for (const [dr, dc] of knightMoves) {
+            const nr = move.to.r + dr;
+            const nc = move.to.c + dc;
+            if (nr >= 0 && nr <= 9 && nc >= 0 && nc <= 8) {
+                const target = testBoard[nr][nc];
+                if (target && isRed(target) !== isRedPiece) {
+                    nextTargets.push(`${PIECE_FULL_NAMES[target] || 'quân'} tại ${posToLabel(nr, nc)}`);
+                }
+            }
+        }
+        if (nextTargets.length > 0) {
+            hints.push(`→ Mã đang đe dọa: ${nextTargets.slice(0, 2).join(', ')}`);
+        }
+    }
+
+    return hints.length > 0 ? '\n' + hints.join('\n') : '';
 }
 
 export const useGame = (initialPersonality: Personality): UseGameReturn => {
@@ -125,7 +229,7 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
     const [selected, setSelected] = useState<Position | null>(null);
     const [validMoves, setValidMoves] = useState<Position[]>([]);
     const [lastMove, setLastMove] = useState<Move | null>(null);
-    const [logs, setLogs] = useState<Log[]>([{ type: 'info', text: 'Chào mừng! Đang khởi động AI...' }]);
+    const [logs, setLogs] = useState<Log[]>([{ type: 'info', text: '🏮 Chào mừng bạn đến với Cờ Tướng AI! Đang khởi động engine...' }]);
     const [mateThreat, setMateThreat] = useState<MateThreat | null>(null);
     const [analyzing, setAnalyzing] = useState(false);
     const [engineReady, setEngineReady] = useState(false);
@@ -141,7 +245,6 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
     // Check if undo is available
     const canUndo = personality.id === 'patient' && moveHistory.length > 0 && !analyzing && turn === 'red';
 
-    // ... (useEffect for initEngine remains same) ...
     // Initialize AI Engine
     useEffect(() => {
         const initEngine = async () => {
@@ -150,7 +253,7 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
                 await engine.initialize();
 
                 setEngineReady(true);
-                addLog({ type: 'success', text: 'AI đã sẵn sàng! Hãy chọn quân Đỏ để bắt đầu.' });
+                addLog({ type: 'success', text: '✅ AI đã sẵn sàng! Hãy chọn quân Đỏ để bắt đầu.' });
 
                 // Set initial position
                 const fen = boardToFEN(INITIAL_BOARD, 'red');
@@ -178,7 +281,7 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
         setLogs(prev => [{ ...log, timestamp: Date.now() }, ...prev]);
     }, []);
 
-    // Helper: Get all valid moves for a piece (USING isLegalMove NOW)
+    // Helper: Get all valid moves for a piece
     const getMoves = useCallback((r: number, c: number): Position[] => {
         const piece = board[r][c];
         const moves: Position[] = [];
@@ -207,7 +310,7 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
         setSelected(null);
         setValidMoves([]);
         setHints(null);
-        setGameOver(false); // Reset game over on undo
+        setGameOver(false);
         setMateThreat(null);
 
         setMoveHistory(prev => prev.slice(0, -1));
@@ -228,10 +331,9 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
     const executeAIMove = useCallback(async (currentBoard: Board) => {
         if (!engineReady || aiMoveInProgress.current || gameOver) return;
 
-        // Check if Game Over (King missing) before AI thinks
         const missingKing = isKingMissing(currentBoard);
         if (missingKing) {
-            const resultText = missingKing === 'black' ? 'Đỏ thắng!' : 'Đen thắng!';
+            const resultText = missingKing === 'black' ? '🎉 Đỏ thắng!' : '😓 Đen thắng!';
             addLog({ type: 'mate', text: `Ván cờ kết thúc! ${resultText}` });
             setGameOver(true);
             return;
@@ -260,31 +362,37 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
                     setBoard(newBoard);
                     setLastMove(coords);
 
-                    const captureText = captured ? ` và ăn ${getPieceName(captured)}` : '';
+                    const pieceName = PIECE_FULL_NAMES[piece] || getPieceName(piece);
+                    const captureText = captured ? ` ăn ${PIECE_FULL_NAMES[captured] || getPieceName(captured)}` : '';
                     addLog({
                         type: 'info',
-                        text: `${getPieceName(piece)} di chuyển${captureText}.`
+                        text: `🤖 AI: ${pieceName} ${posToLabel(coords.from.r, coords.from.c)} → ${posToLabel(coords.to.r, coords.to.c)}${captureText}`
                     });
-                    addLog({
-                        type: 'evaluation',
-                        text: `AI đã đi (Đánh giá: ${aiMove.score > 0 ? '+' : ''}${aiMove.score})`
-                    });
+
+                    // Detailed AI analysis
+                    if (personality.id !== 'patient') {
+                        const explanation = getMoveExplanation(currentBoard, coords, piece, captured || null, aiMove.score);
+                        addLog({
+                            type: 'strategy',
+                            text: `📊 Phân tích AI: ${explanation}`
+                        });
+                    }
 
                     // Check for checkmate/gameover
                     const missingKingAfter = isKingMissing(newBoard);
                     if (missingKingAfter) {
-                        const resultText = missingKingAfter === 'black' ? 'Đỏ thắng!' : 'Đen thắng!';
+                        const resultText = missingKingAfter === 'black' ? '🎉 Đỏ thắng!' : '😓 Đen thắng!';
                         addLog({ type: 'mate', text: `Ván cờ kết thúc! ${resultText}` });
                         setGameOver(true);
                     } else {
-                        const inCheck = isKingInCheck(newBoard, true); // Check Red king
+                        const inCheck = isKingInCheck(newBoard, true);
                         const isCheckMate = isCheckmate(newBoard, true);
 
                         if (isCheckMate) {
-                            addLog({ type: 'mate', text: 'CHIẾU HẾT! Đen thắng!' });
+                            addLog({ type: 'mate', text: '💀 CHIẾU HẾT! Đen thắng!' });
                             setGameOver(true);
                         } else if (inCheck) {
-                            addLog({ type: 'warning', text: 'Chiếu tướng! Hãy bảo vệ Tướng!' });
+                            addLog({ type: 'warning', text: '⚡ Chiếu tướng! Hãy bảo vệ Tướng ngay!' });
                         }
                     }
 
@@ -300,8 +408,7 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
             } else {
                 setAnalyzing(false);
                 aiMoveInProgress.current = false;
-                // If AI has no moves, it loses
-                addLog({ type: 'mate', text: 'AI hết nước đi! Đỏ thắng!' });
+                addLog({ type: 'mate', text: '🎉 AI hết nước đi! Đỏ thắng!' });
                 setGameOver(true);
             }
         } catch (error) {
@@ -342,30 +449,31 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
         setMateThreat(null);
         setHints(null);
 
-        const captureText = captured ? ` và ăn ${getPieceName(captured)}` : '';
+        const pieceName = PIECE_FULL_NAMES[piece] || getPieceName(piece);
+        const captureText = captured ? ` ăn ${PIECE_FULL_NAMES[captured] || getPieceName(captured)}` : '';
         addLog({
             type: 'info',
-            text: `${getPieceName(piece)} di chuyển${captureText}.`
+            text: `♟️ Bạn: ${pieceName} ${posToLabel(move.from.r, move.from.c)} → ${posToLabel(move.to.r, move.to.c)}${captureText}`
         });
 
-        // Check for Game Over (King missing) immediately after player move
+        // Check for Game Over
         const missingKing = isKingMissing(newBoard);
         if (missingKing) {
-            const resultText = missingKing === 'black' ? 'Đỏ thắng!' : 'Đen thắng!';
+            const resultText = missingKing === 'black' ? '🎉 Đỏ thắng!' : '😓 Đen thắng!';
             addLog({ type: 'mate', text: `Ván cờ kết thúc! ${resultText}` });
             setGameOver(true);
             return;
         }
 
-        const inCheck = isKingInCheck(newBoard, false); // Check Black king
+        const inCheck = isKingInCheck(newBoard, false);
         const isCheckMate = isCheckmate(newBoard, false);
 
         if (isCheckMate) {
-            addLog({ type: 'mate', text: 'CHIẾU HẾT! Đỏ thắng!' });
+            addLog({ type: 'mate', text: '🎉 CHIẾU HẾT! Đỏ thắng!' });
             setGameOver(true);
             return;
         } else if (inCheck) {
-            addLog({ type: 'warning', text: 'Chiếu tướng!' });
+            addLog({ type: 'warning', text: '⚡ Chiếu tướng!' });
         }
 
         setTurn('black');
@@ -379,13 +487,23 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
                 const evalResult = await engine.evaluate(fen, 5);
                 setEvaluation(evalResult.score);
 
-                // Feedback
-                if (prevEvaluation !== null && (personality.id === 'patient' || personality.id === 'strict')) {
-                    const { quality, emoji } = getMoveQuality(prevEvaluation, evalResult.score, true);
+                // Detailed move quality feedback
+                if (prevEvaluation !== null) {
+                    const { quality, emoji, detail } = getMoveQuality(prevEvaluation, evalResult.score, true);
                     addLog({
                         type: 'evaluation',
-                        text: `${emoji} ${quality} (${evalResult.score > 0 ? '+' : ''}${evalResult.score})`
+                        text: `${emoji} ${quality} (${evalResult.score > 0 ? '+' : ''}${evalResult.score}) — ${detail}`
                     });
+
+                    // Strategic explanation for the player's move
+                    if (personality.id === 'strict' || personality.id === 'master') {
+                        const explanation = getMoveExplanation(board, move, piece, captured || null, evalResult.score);
+                        const continuation = generateContinuationText(board, move, piece);
+                        addLog({
+                            type: 'strategy',
+                            text: `📖 ${explanation}${continuation}`
+                        });
+                    }
                 }
             } catch (error) {
                 console.error('Engine update failed:', error);
@@ -408,7 +526,6 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
                 return;
             }
 
-            // Check if move is in validMoves (which are now properly legal moves)
             const isMoveValid = validMoves.some(m => m.r === r && m.c === c);
 
             if (isMoveValid) {
@@ -433,8 +550,7 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
         }
     }, [analyzing, turn, selected, validMoves, board, getMoves, executePlayerMove, gameOver]);
 
-    // ... (getHint and resetGame remain similar but use Updated logic below) ...
-    // Get hint
+    // Get hint — Enhanced: show top 3 moves with detailed analysis
     const getHint = useCallback(async () => {
         if (!engineReady || analyzing || turn !== 'red') return;
 
@@ -445,34 +561,84 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
             const fen = boardToFEN(board, 'red');
             await engine.setPosition(fen);
 
-            const aiMove = await engine.getBestMove(personality.depth);
-            const coords = moveToCoords(aiMove.move);
+            // Get top 3 moves for comparison
+            const topMoves = await engine.getTopMoves(3, personality.depth);
+            const movesArray = (topMoves as any).moves || [];
 
-            if (coords) {
-                setHints(coords);
+            if (movesArray.length > 0) {
+                // Show the best move on the board
+                const bestCoords = moveToCoords(movesArray[0].move);
+                if (bestCoords) {
+                    setHints(bestCoords);
+                }
 
-                const piece = board[coords.from.r][coords.from.c];
-                const capturedPiece = board[coords.to.r][coords.to.c];
-
-                const explanation = getMoveExplanation(
-                    board,
-                    coords,
-                    piece,
-                    capturedPiece || null,
-                    aiMove.score
-                );
-
+                // Generate detailed analysis for each candidate
                 addLog({
                     type: 'hint',
-                    text: `💡 GỢI Ý: ${explanation}`
+                    text: `💡 GỢI Ý — ${movesArray.length} nước đi tốt nhất:`
                 });
+
+                movesArray.forEach((m: { move: string; score: number }, idx: number) => {
+                    const coords = moveToCoords(m.move);
+                    if (coords) {
+                        const piece = board[coords.from.r][coords.from.c];
+                        const capturedPiece = board[coords.to.r][coords.to.c];
+                        const pieceName = PIECE_FULL_NAMES[piece] || getPieceName(piece);
+
+                        const icons = ['1️⃣', '2️⃣', '3️⃣'];
+                        const icon = icons[idx] || `${idx + 1}.`;
+
+                        const explanation = getMoveExplanation(board, coords, piece, capturedPiece || null, m.score);
+                        const continuation = idx === 0 ? generateContinuationText(board, coords, piece) : '';
+
+                        addLog({
+                            type: idx === 0 ? 'hint' : 'strategy',
+                            text: `${icon} ${pieceName} ${posToLabel(coords.from.r, coords.from.c)} → ${posToLabel(coords.to.r, coords.to.c)} (${m.score > 0 ? '+' : ''}${m.score})\n${explanation}${continuation}`
+                        });
+                    }
+                });
+            } else {
+                // Fallback to single best move
+                const aiMove = await engine.getBestMove(personality.depth);
+                const coords = moveToCoords(aiMove.move);
+
+                if (coords) {
+                    setHints(coords);
+                    const piece = board[coords.from.r][coords.from.c];
+                    const capturedPiece = board[coords.to.r][coords.to.c];
+                    const explanation = getMoveExplanation(board, coords, piece, capturedPiece || null, aiMove.score);
+                    const continuation = generateContinuationText(board, coords, piece);
+
+                    addLog({
+                        type: 'hint',
+                        text: `💡 GỢI Ý: ${explanation}${continuation}`
+                    });
+                }
             }
 
             setAnalyzing(false);
         } catch (error) {
             console.error('Get hint failed:', error);
             setAnalyzing(false);
-            addLog({ type: 'warning', text: 'Không thể lấy gợi ý. Vui lòng thử lại.' });
+
+            // Fallback
+            try {
+                const engine = getEngine();
+                const aiMove = await engine.getBestMove(personality.depth);
+                const coords = moveToCoords(aiMove.move);
+                if (coords) {
+                    setHints(coords);
+                    const piece = board[coords.from.r][coords.from.c];
+                    const capturedPiece = board[coords.to.r][coords.to.c];
+                    const explanation = getMoveExplanation(board, coords, piece, capturedPiece || null, aiMove.score);
+                    addLog({
+                        type: 'hint',
+                        text: `💡 GỢI Ý: ${explanation}`
+                    });
+                }
+            } catch {
+                addLog({ type: 'warning', text: 'Không thể lấy gợi ý. Vui lòng thử lại.' });
+            }
         }
     }, [engineReady, analyzing, turn, board, personality, addLog]);
 
@@ -490,7 +656,7 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
         setAnalyzing(false);
         setMoveHistory([]);
         aiMoveInProgress.current = false;
-        setLogs([{ type: 'info', text: 'Ván mới bắt đầu! Chọn quân Đỏ để đi.' }]);
+        setLogs([{ type: 'info', text: '🏮 Ván mới bắt đầu! Chọn quân Đỏ để đi.' }]);
 
         if (engineReady) {
             const engine = getEngine();
@@ -503,7 +669,6 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
     }, [engineReady]);
 
     return {
-        // State
         board,
         turn,
         selected,
@@ -516,8 +681,6 @@ export const useGame = (initialPersonality: Personality): UseGameReturn => {
         evaluation,
         hints,
         canUndo,
-
-        // Actions
         handleSquareClick,
         resetGame,
         getHint,

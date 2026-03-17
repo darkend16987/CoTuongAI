@@ -18,7 +18,7 @@ export interface Move {
 }
 
 export interface Log {
-    type: 'info' | 'warning' | 'mate' | 'success' | 'hint' | 'evaluation';
+    type: 'info' | 'warning' | 'mate' | 'success' | 'hint' | 'evaluation' | 'strategy';
     text: string;
     timestamp?: number;
 }

@@ -23,10 +23,10 @@ const XiangqiBoard: React.FC<Props> = memo(({
 }) => {
     const cols = 9;
     const rows = 10;
-    const cellSize = 50;
+    const cellSize = 52;
     const width = cols * cellSize;
     const height = rows * cellSize;
-    const padding = 40;
+    const padding = 36;
 
     // Drag state
     const [dragging, setDragging] = useState<{ r: number; c: number } | null>(null);
@@ -56,10 +56,10 @@ const XiangqiBoard: React.FC<Props> = memo(({
     // Handle drag start
     const handleDragStart = useCallback((r: number, c: number, clientX: number, clientY: number) => {
         const piece = board[r][c];
-        if (!piece || !isRed(piece)) return; // Only allow dragging red pieces
+        if (!piece || !isRed(piece)) return;
 
         setDragging({ r, c });
-        onSquareClick(r, c); // Select the piece
+        onSquareClick(r, c);
 
         const coords = getSvgCoords(clientX, clientY);
         if (coords) {
@@ -85,7 +85,6 @@ const XiangqiBoard: React.FC<Props> = memo(({
         if (coords) {
             const targetPos = getBoardPos(coords.x, coords.y);
             if (targetPos && (targetPos.r !== dragging.r || targetPos.c !== dragging.c)) {
-                // Check if this is a valid move
                 const isValidTarget = validMoves.some(m => m.r === targetPos.r && m.c === targetPos.c);
                 if (isValidTarget) {
                     onSquareClick(targetPos.r, targetPos.c);
@@ -126,6 +125,30 @@ const XiangqiBoard: React.FC<Props> = memo(({
         }
     }, [handleDragEnd]);
 
+    // Star markers for cannon and pawn positions
+    const renderStarMarker = (cx: number, cy: number, size: number = 4) => {
+        const offset = 6;
+        const len = size;
+        const segments = [];
+        // Top-left
+        if (cx > 0) {
+            segments.push(<path key={`s-tl-${cx}-${cy}`} d={`M${cx * cellSize + padding - offset},${cy * cellSize + padding - offset - len} v${len} h${-len}`} />);
+        }
+        // Top-right
+        if (cx < 8) {
+            segments.push(<path key={`s-tr-${cx}-${cy}`} d={`M${cx * cellSize + padding + offset},${cy * cellSize + padding - offset - len} v${len} h${len}`} />);
+        }
+        // Bottom-left
+        if (cx > 0) {
+            segments.push(<path key={`s-bl-${cx}-${cy}`} d={`M${cx * cellSize + padding - offset},${cy * cellSize + padding + offset + len} v${-len} h${-len}`} />);
+        }
+        // Bottom-right
+        if (cx < 8) {
+            segments.push(<path key={`s-br-${cx}-${cy}`} d={`M${cx * cellSize + padding + offset},${cy * cellSize + padding + offset + len} v${-len} h${len}`} />);
+        }
+        return segments;
+    };
+
     const renderGrid = () => {
         const lines = [];
 
@@ -139,7 +162,7 @@ const XiangqiBoard: React.FC<Props> = memo(({
                     x2={width - cellSize + padding}
                     y2={padding + i * cellSize}
                     stroke="#5c4033"
-                    strokeWidth="1.5"
+                    strokeWidth="1.2"
                 />
             );
         }
@@ -155,7 +178,7 @@ const XiangqiBoard: React.FC<Props> = memo(({
                         x2={padding + i * cellSize}
                         y2={height - cellSize + padding}
                         stroke="#5c4033"
-                        strokeWidth="1.5"
+                        strokeWidth="1.2"
                     />
                 );
             } else {
@@ -167,7 +190,7 @@ const XiangqiBoard: React.FC<Props> = memo(({
                         x2={padding + i * cellSize}
                         y2={padding + 4 * cellSize}
                         stroke="#5c4033"
-                        strokeWidth="1.5"
+                        strokeWidth="1.2"
                     />
                 );
                 lines.push(
@@ -178,7 +201,7 @@ const XiangqiBoard: React.FC<Props> = memo(({
                         x2={padding + i * cellSize}
                         y2={height - cellSize + padding}
                         stroke="#5c4033"
-                        strokeWidth="1.5"
+                        strokeWidth="1.2"
                     />
                 );
             }
@@ -186,18 +209,30 @@ const XiangqiBoard: React.FC<Props> = memo(({
 
         // Palace diagonals (Black)
         lines.push(
-            <line key="bp-1" x1={padding + 3 * cellSize} y1={padding} x2={padding + 5 * cellSize} y2={padding + 2 * cellSize} stroke="#5c4033" strokeWidth="1.5" />
+            <line key="bp-1" x1={padding + 3 * cellSize} y1={padding} x2={padding + 5 * cellSize} y2={padding + 2 * cellSize} stroke="#5c4033" strokeWidth="1.2" />
         );
         lines.push(
-            <line key="bp-2" x1={padding + 5 * cellSize} y1={padding} x2={padding + 3 * cellSize} y2={padding + 2 * cellSize} stroke="#5c4033" strokeWidth="1.5" />
+            <line key="bp-2" x1={padding + 5 * cellSize} y1={padding} x2={padding + 3 * cellSize} y2={padding + 2 * cellSize} stroke="#5c4033" strokeWidth="1.2" />
         );
 
         // Palace diagonals (Red)
         lines.push(
-            <line key="rp-1" x1={padding + 3 * cellSize} y1={padding + 7 * cellSize} x2={padding + 5 * cellSize} y2={padding + 9 * cellSize} stroke="#5c4033" strokeWidth="1.5" />
+            <line key="rp-1" x1={padding + 3 * cellSize} y1={padding + 7 * cellSize} x2={padding + 5 * cellSize} y2={padding + 9 * cellSize} stroke="#5c4033" strokeWidth="1.2" />
         );
         lines.push(
-            <line key="rp-2" x1={padding + 5 * cellSize} y1={padding + 7 * cellSize} x2={padding + 3 * cellSize} y2={padding + 9 * cellSize} stroke="#5c4033" strokeWidth="1.5" />
+            <line key="rp-2" x1={padding + 5 * cellSize} y1={padding + 7 * cellSize} x2={padding + 3 * cellSize} y2={padding + 9 * cellSize} stroke="#5c4033" strokeWidth="1.2" />
+        );
+
+        // Star markers (cannon positions: row 2 col 1,7 and row 7 col 1,7)
+        const starPositions = [
+            [1, 2], [7, 2], [1, 7], [7, 7], // Cannons
+            [0, 3], [2, 3], [4, 3], [6, 3], [8, 3], // Black pawns
+            [0, 6], [2, 6], [4, 6], [6, 6], [8, 6], // Red pawns
+        ];
+        lines.push(
+            <g key="star-markers" fill="none" stroke="#5c4033" strokeWidth="1" opacity="0.5">
+                {starPositions.map(([cx, cy]) => renderStarMarker(cx, cy))}
+            </g>
         );
 
         return lines;
@@ -212,11 +247,9 @@ const XiangqiBoard: React.FC<Props> = memo(({
             'K': '帥', 'A': '仕', 'B': '相', 'N': '傌', 'R': '俥', 'C': '炮', 'P': '兵'
         };
 
-        // Check if this piece is being dragged
         const isDragging = dragging?.r === r && dragging?.c === c;
         const isSelected = selected?.r === r && selected?.c === c;
 
-        // Calculate position - use drag position if dragging
         let posX = padding + c * cellSize;
         let posY = padding + r * cellSize;
 
@@ -224,6 +257,8 @@ const XiangqiBoard: React.FC<Props> = memo(({
             posX = dragPos.x;
             posY = dragPos.y;
         }
+
+        const pieceRadius = cellSize / 2 - 3;
 
         return (
             <g
@@ -257,47 +292,49 @@ const XiangqiBoard: React.FC<Props> = memo(({
                 {/* Shadow when dragging */}
                 {isDragging && (
                     <circle
-                        r={cellSize / 2 - 2}
-                        fill="rgba(0,0,0,0.3)"
+                        r={pieceRadius}
+                        fill="rgba(0,0,0,0.35)"
                         cx={3}
                         cy={3}
                     />
                 )}
 
-                {/* Selection ring */}
+                {/* Selection glow ring */}
                 {isSelected && !isDragging && (
                     <circle
-                        r={cellSize / 2}
+                        r={pieceRadius + 3}
                         fill="none"
-                        stroke="#3b82f6"
-                        strokeWidth="3"
-                        opacity="0.8"
+                        stroke={isRedPiece ? '#ef4444' : '#8b5cf6'}
+                        strokeWidth="2.5"
+                        opacity="0.7"
+                        className="animate-pulse-glow"
                     />
                 )}
 
-                {/* Main piece circle */}
+                {/* Piece outer ring (wood border) */}
                 <circle
-                    r={cellSize / 2 - 4}
-                    fill="#fde6b0"
-                    stroke={isRedPiece ? "#c0392b" : "#2c3e50"}
+                    r={pieceRadius}
+                    fill="url(#pieceGradient)"
+                    stroke={isRedPiece ? '#b91c1c' : '#1e293b'}
                     strokeWidth="2"
                 />
 
-                {/* Inner border */}
+                {/* Inner decorative ring */}
                 <circle
-                    r={cellSize / 2 - 8}
+                    r={pieceRadius - 4}
                     fill="none"
-                    stroke={isRedPiece ? "#c0392b" : "#2c3e50"}
-                    strokeWidth="1"
+                    stroke={isRedPiece ? '#b91c1c' : '#1e293b'}
+                    strokeWidth="0.8"
+                    opacity="0.6"
                 />
 
                 {/* Piece text */}
                 <text
-                    y="6"
+                    y="7"
                     textAnchor="middle"
-                    fill={isRedPiece ? "#c0392b" : "#2c3e50"}
-                    fontSize="24"
-                    fontFamily="serif"
+                    fill={isRedPiece ? '#b91c1c' : '#1e293b'}
+                    fontSize="22"
+                    fontFamily="var(--font-noto-serif), 'Noto Serif SC', serif"
                     fontWeight="bold"
                     style={{ pointerEvents: 'none' }}
                 >
@@ -324,13 +361,22 @@ const XiangqiBoard: React.FC<Props> = memo(({
                 .valid-move-dot:hover {
                     transform: scale(1.3);
                 }
+                @keyframes hint-dash {
+                    to { stroke-dashoffset: -20; }
+                }
+                .hint-line {
+                    animation: hint-dash 0.8s linear infinite;
+                }
             `}</style>
 
             <svg
                 ref={svgRef}
                 width={width + padding * 2}
                 height={height + padding * 2}
-                className="bg-board-bg rounded shadow-lg border-4 border-board-border"
+                className="rounded-xl"
+                style={{
+                    boxShadow: '0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05)',
+                }}
                 role="img"
                 aria-label="Bàn cờ Tướng"
                 onMouseMove={handleMouseMove}
@@ -339,26 +385,64 @@ const XiangqiBoard: React.FC<Props> = memo(({
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
             >
+                {/* Board background with wood grain effect */}
+                <defs>
+                    <linearGradient id="boardBg" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#d4a44c" />
+                        <stop offset="30%" stopColor="#c99a42" />
+                        <stop offset="60%" stopColor="#d4a44c" />
+                        <stop offset="100%" stopColor="#c49340" />
+                    </linearGradient>
+                    <linearGradient id="boardBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#a0722a" />
+                        <stop offset="100%" stopColor="#7a5020" />
+                    </linearGradient>
+                    <linearGradient id="pieceGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#fde6b0" />
+                        <stop offset="50%" stopColor="#f5d998" />
+                        <stop offset="100%" stopColor="#e8c878" />
+                    </linearGradient>
+                </defs>
+
+                {/* Outer border */}
+                <rect
+                    x="0" y="0"
+                    width={width + padding * 2}
+                    height={height + padding * 2}
+                    fill="url(#boardBorder)"
+                    rx="12"
+                />
+                {/* Inner board */}
+                <rect
+                    x="8" y="8"
+                    width={width + padding * 2 - 16}
+                    height={height + padding * 2 - 16}
+                    fill="url(#boardBg)"
+                    rx="8"
+                />
+
                 {renderGrid()}
 
                 {/* River Text */}
                 <text
                     x={width / 4 + padding}
                     y={padding + 4.65 * cellSize}
-                    fontSize="20"
+                    fontSize="18"
                     fill="#5c4033"
                     textAnchor="middle"
-                    opacity="0.6"
+                    opacity="0.5"
+                    fontFamily="var(--font-noto-serif), 'Noto Serif SC', serif"
                 >
                     楚河
                 </text>
                 <text
                     x={width * 3 / 4 + padding}
                     y={padding + 4.65 * cellSize}
-                    fontSize="20"
+                    fontSize="18"
                     fill="#5c4033"
                     textAnchor="middle"
-                    opacity="0.6"
+                    opacity="0.5"
+                    fontFamily="var(--font-noto-serif), 'Noto Serif SC', serif"
                 >
                     漢界
                 </text>
@@ -371,7 +455,7 @@ const XiangqiBoard: React.FC<Props> = memo(({
                             y={padding + lastMove.from.r * cellSize - cellSize / 2}
                             width={cellSize}
                             height={cellSize}
-                            fill="rgba(234, 179, 8, 0.3)"
+                            fill="rgba(212, 168, 83, 0.25)"
                             rx="4"
                         />
                         <rect
@@ -379,7 +463,7 @@ const XiangqiBoard: React.FC<Props> = memo(({
                             y={padding + lastMove.to.r * cellSize - cellSize / 2}
                             width={cellSize}
                             height={cellSize}
-                            fill="rgba(234, 179, 8, 0.5)"
+                            fill="rgba(212, 168, 83, 0.4)"
                             rx="4"
                         />
                     </>
@@ -391,24 +475,22 @@ const XiangqiBoard: React.FC<Props> = memo(({
                     return (
                         <g key={`v-${i}`}>
                             {hasEnemy ? (
-                                // Capture ring for enemy pieces
                                 <circle
                                     cx={padding + m.c * cellSize}
                                     cy={padding + m.r * cellSize}
                                     r={cellSize / 2 - 2}
                                     fill="none"
-                                    stroke="rgba(239, 68, 68, 0.8)"
-                                    strokeWidth="3"
-                                    strokeDasharray="8,4"
+                                    stroke="rgba(239, 68, 68, 0.75)"
+                                    strokeWidth="2.5"
+                                    strokeDasharray="6,3"
                                     className="valid-move-dot"
                                 />
                             ) : (
-                                // Dot for empty squares
                                 <circle
                                     cx={padding + m.c * cellSize}
                                     cy={padding + m.r * cellSize}
-                                    r={8}
-                                    fill="rgba(34, 197, 94, 0.7)"
+                                    r={7}
+                                    fill="rgba(34, 197, 94, 0.6)"
                                     className="valid-move-dot"
                                 />
                             )}
@@ -423,8 +505,8 @@ const XiangqiBoard: React.FC<Props> = memo(({
                         cy={padding + mateThreat.kingPos.r * cellSize}
                         r={cellSize / 2 + 2}
                         fill="none"
-                        stroke="red"
-                        strokeWidth="4"
+                        stroke="#ef4444"
+                        strokeWidth="3"
                         className="threat-ring"
                     />
                 )}
@@ -438,20 +520,30 @@ const XiangqiBoard: React.FC<Props> = memo(({
                             x2={padding + hints.to.c * cellSize}
                             y2={padding + hints.to.r * cellSize}
                             stroke="#8b5cf6"
-                            strokeWidth="4"
-                            strokeDasharray="5,5"
-                            opacity="0.8"
+                            strokeWidth="3"
+                            strokeDasharray="8,4"
+                            opacity="0.85"
+                            className="hint-line"
                         />
+                        {/* Arrowhead */}
                         <circle
                             cx={padding + hints.to.c * cellSize}
                             cy={padding + hints.to.r * cellSize}
-                            r={5}
+                            r={6}
                             fill="#8b5cf6"
+                            opacity="0.85"
+                        />
+                        <circle
+                            cx={padding + hints.from.c * cellSize}
+                            cy={padding + hints.from.r * cellSize}
+                            r={4}
+                            fill="#8b5cf6"
+                            opacity="0.5"
                         />
                     </g>
                 )}
 
-                {/* Click Targets (Invisible) - for clicking empty squares */}
+                {/* Click Targets (Invisible) */}
                 {Array.from({ length: rows }).map((_, r) =>
                     Array.from({ length: cols }).map((_, c) => (
                         <rect
@@ -468,36 +560,36 @@ const XiangqiBoard: React.FC<Props> = memo(({
 
                 {/* Coordinates - Files (a-i) */}
                 {Array.from({ length: cols }).map((_, i) => (
-                    <g key={`coord-col-${i}`}>
-                        <text
-                            x={padding + i * cellSize}
-                            y={height + padding - 5}
-                            fontSize="14"
-                            fill="#5c4033"
-                            textAnchor="middle"
-                            fontWeight="bold"
-                            style={{ userSelect: 'none' }}
-                        >
-                            {String.fromCharCode(97 + i)}
-                        </text>
-                    </g>
+                    <text
+                        key={`coord-col-${i}`}
+                        x={padding + i * cellSize}
+                        y={height + padding - 2}
+                        fontSize="11"
+                        fill="#5c4033"
+                        textAnchor="middle"
+                        fontWeight="600"
+                        opacity="0.6"
+                        style={{ userSelect: 'none' }}
+                    >
+                        {String.fromCharCode(97 + i)}
+                    </text>
                 ))}
 
                 {/* Coordinates - Ranks (0-9) */}
                 {Array.from({ length: rows }).map((_, i) => (
-                    <g key={`coord-row-${i}`}>
-                        <text
-                            x={padding - 15}
-                            y={padding + i * cellSize + 5}
-                            fontSize="14"
-                            fill="#5c4033"
-                            textAnchor="middle"
-                            fontWeight="bold"
-                            style={{ userSelect: 'none' }}
-                        >
-                            {9 - i}
-                        </text>
-                    </g>
+                    <text
+                        key={`coord-row-${i}`}
+                        x={padding - 14}
+                        y={padding + i * cellSize + 4}
+                        fontSize="11"
+                        fill="#5c4033"
+                        textAnchor="middle"
+                        fontWeight="600"
+                        opacity="0.6"
+                        style={{ userSelect: 'none' }}
+                    >
+                        {9 - i}
+                    </text>
                 ))}
 
                 {/* Render Pieces - non-dragging pieces first, then dragging piece on top */}
@@ -507,7 +599,6 @@ const XiangqiBoard: React.FC<Props> = memo(({
                         return renderPiece(code, r, c);
                     })
                 )}
-                {/* Render dragging piece last so it's on top */}
                 {dragging && board[dragging.r][dragging.c] &&
                     renderPiece(board[dragging.r][dragging.c], dragging.r, dragging.c)
                 }
@@ -515,7 +606,6 @@ const XiangqiBoard: React.FC<Props> = memo(({
         </div>
     );
 }, (prev, next) => {
-    // Custom comparison for performance optimization
     return (
         prev.selected === next.selected &&
         prev.lastMove === next.lastMove &&
