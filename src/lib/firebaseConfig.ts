@@ -2,13 +2,13 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getDatabase } from 'firebase/database';
 
 const firebaseConfig = {
-    projectId: 'cotuong-ai',
-    appId: '1:578110423885:web:dba53e38e5d145c641ed04',
-    storageBucket: 'cotuong-ai.firebasestorage.app',
-    apiKey: 'AIzaSyBzPmp6xuouTS_NUtmxvd6OoOtooRl676Q',
-    authDomain: 'cotuong-ai.firebaseapp.com',
-    messagingSenderId: '578110423885',
-    databaseURL: 'https://cotuong-ai-default-rtdb.asia-southeast1.firebasedatabase.app',
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL,
 };
 
 // Initialize Firebase (prevent re-initialization in dev hot reload)
